@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Sofa Set Preview</title>
+<style>body{margin:0;background:#1e2430;color:#e2e8f0;font-family:ui-sans-serif,system-ui}#hud{position:fixed;top:8px;left:8px;background:#0f172acc;padding:8px 10px;border-radius:8px;font-size:12px;white-space:pre;z-index:10}</style>
+</head>
+<body>
+<div id="hud">loading…</div>
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const hud = document.getElementById('hud');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1e2430);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 1.6));
+const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(2, 5, 4); scene.add(d);
+const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.01, 20000);
+const controls = new OrbitControls(camera, renderer.domElement);
+
+new GLTFLoader().load('./Models/sofa_drawing_room.glb', (gltf) => {
+  const root = gltf.scene;
+  scene.add(root);
+  window.__root = root;
+  window.__THREE = THREE;
+  root.updateMatrixWorld(true);
+  const groups = [];
+  root.traverse(o => {
+    if (o.isMesh && o.parent) {
+      const b = new THREE.Box3().setFromObject(o);
+      groups.push({ mesh: o, parent: o.parent.name, min: b.min.toArray(), max: b.max.toArray() });
+    }
+  });
+  // frame whole set
+  const box = new THREE.Box3().setFromObject(root);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const r = Math.max(size.x, size.y, size.z);
+  hud.textContent = groups.map(g => g.parent + ' [' + g.min.map(v=>v.toFixed(2)).join(',') + '] - [' + g.max.map(v=>v.toFixed(2)).join(',') + ']').join('\n');
+  window.__parts = groups.map(g => g.parent);
+  window.__hideAll = () => { groups.forEach(g => g.mesh.visible = false); };
+  window.__showOnly = (names) => { groups.forEach(g => g.mesh.visible = names.includes(g.parent)); };
+  window.__frame = (which) => {
+    if (which === 'iso') camera.position.set(center.x + r * 1.1, center.y + r * 0.9, center.z + r * 1.2);
+    if (which === 'top') camera.position.set(center.x, center.y + r * 1.9, center.z + 0.01);
+    if (which === 'front') camera.position.set(center.x, center.y + r * 0.35, center.z + r * 1.7);
+    controls.target.copy(center); controls.update();
+  };
+  window.__frame('iso');
+  window.__info = { size: size.toArray(), center: center.toArray(), groups: groups.map(g => ({ parent: g.parent, min: g.min, max: g.max })) };
+});
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>
