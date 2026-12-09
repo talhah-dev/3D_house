@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>5-Marla (25×45 ft) Modern House — Interactive 3D Walkthrough</title>
+    <title>5-Marla (25Ã—45 ft) Modern House â€” Interactive 3D Walkthrough</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
@@ -264,8 +264,8 @@
         scene.add(sunLight);
 
         const interiorLights = [];
-        function addInteriorLight(x, y, z, color = 0xffedd5, dist = 22) {
-            const pt = new THREE.PointLight(color, 0.35, dist, 1.45);
+        function addInteriorLight(x, y, z, color = 0xffedd5, dist = 22, intensity = 0.35) {
+            const pt = new THREE.PointLight(color, intensity, dist, 1.45);
             pt.position.set(x, y, z);
             scene.add(pt);
             interiorLights.push(pt);
@@ -278,6 +278,8 @@
         addInteriorLight(18.7, 8.8, 10.0); // Bedroom 2
         addInteriorLight(17.5, 8.8, 36.0); // Car Porch
         addInteriorLight(12.5, 8.5, 2.2);  // Rear Laundry
+        addInteriorLight(3.3, 8.4, 2.2, 0xfff4e6, 18, 0.55);   // Bath 1
+        addInteriorLight(21.8, 8.4, 2.2, 0xfff4e6, 18, 0.55);  // Bath 2
 
         // =========================================================================
         // 4. MATERIALS PALETTE
@@ -294,6 +296,7 @@
             blackMetal: new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.32, metalness: 0.7 }),
             chrome: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.16, metalness: 0.9 }),
             glass: new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.3, roughness: 0.06, metalness: 0.1 }),
+            mirror: new THREE.MeshStandardMaterial({ color: 0xd8e7f0, roughness: 0.05, metalness: 0.22, envMapIntensity: 1.25 }),
             marbleDark: new THREE.MeshStandardMaterial({ map: createMarbleTexture('#24272c', 'rgba(226,232,240,0.18)', 2, 2), roughness: 0.2, metalness: 0.12 }),
             marbleLight: new THREE.MeshStandardMaterial({ map: createMarbleTexture('#ffffff', 'rgba(148,163,184,0.28)', 2, 2), roughness: 0.2, metalness: 0.08 }),
             sofaFabric: new THREE.MeshStandardMaterial({ map: createFabricTexture('#ddd7cd'), roughness: 0.92 }),
@@ -325,61 +328,91 @@
         }
 
         // =========================================================================
-        // 5. SITE CONTEXT & FLOOR ZONES (25 FT × 45 FT)
+        // 5. SITE CONTEXT & FLOOR ZONES (25 FT Ã— 45 FT)
         // =========================================================================
         addBox(120, 0.4, 120, 12.5, -0.35, 22.5, new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.95 }), scene, false, true);
         // Street in front of the plot is the asphalt road from Models/road.glb (see loadRoad)
         addBox(25.6, 0.3, 45.6, 12.5, -0.15, 22.5, mat.wallExt, scene, false, true);
 
         // Room Floor Finishes
-        // Real walnut veneer finish from Models/floor_color (diffuse + AO/roughness/metalness maps)
-        const walnutTexLoader = new THREE.TextureLoader();
-        const walnutDiffuseBase = walnutTexLoader.load('./Models/floor_color/textures/walnut_veneer_diff_4k.jpg');
-        walnutDiffuseBase.colorSpace = THREE.SRGBColorSpace;
-        walnutDiffuseBase.wrapS = walnutDiffuseBase.wrapT = THREE.RepeatWrapping;
-        walnutDiffuseBase.anisotropy = 8;
-        const walnutArmBase = walnutTexLoader.load('./Models/floor_color/textures/walnut_veneer_arm_4k.jpg');
-        walnutArmBase.wrapS = walnutArmBase.wrapT = THREE.RepeatWrapping;
-        walnutArmBase.anisotropy = 8;
+        // Polished marble tile taken from Models/floors_and_ceiling.glb
+        // (cropped from the kit's 4K texture atlas so the page stays light).
+        const marbleTexLoader = new THREE.TextureLoader();
+        const marbleDiffuseBase = marbleTexLoader.load('./Models/floor_color/marble_tile_diff_1k.jpg');
+        marbleDiffuseBase.colorSpace = THREE.SRGBColorSpace;
+        marbleDiffuseBase.wrapS = marbleDiffuseBase.wrapT = THREE.RepeatWrapping;
+        marbleDiffuseBase.anisotropy = 8;
+        const marbleNormalBase = marbleTexLoader.load('./Models/floor_color/marble_tile_normal_1k.jpg');
+        marbleNormalBase.wrapS = marbleNormalBase.wrapT = THREE.RepeatWrapping;
+        marbleNormalBase.anisotropy = 8;
 
-        function walnutFloorMaterial(width, depth) {
-            const map = walnutDiffuseBase.clone();
-            const arm = walnutArmBase.clone();
-            const feetPerTile = 8; // one texture tile covers roughly 8 ft
+        function marbleFloorMaterial(width, depth) {
+            const map = marbleDiffuseBase.clone();
+            const nrm = marbleNormalBase.clone();
+            const feetPerTile = 5; // one atlas cell (a 5x5 grid of tiles) per 5 ft
             map.repeat.set(width / feetPerTile, depth / feetPerTile);
-            arm.repeat.set(width / feetPerTile, depth / feetPerTile);
+            nrm.repeat.set(width / feetPerTile, depth / feetPerTile);
             map.needsUpdate = true;
-            arm.needsUpdate = true;
+            nrm.needsUpdate = true;
             return new THREE.MeshStandardMaterial({
                 map,
-                roughnessMap: arm,
-                metalnessMap: arm,
+                normalMap: nrm,
                 metalness: 0,
-                roughness: 1.0,
-                envMapIntensity: 0.45
+                roughness: 0.38,
+                envMapIntensity: 0.6
             });
         }
 
-        addBox(6.5, 0.08, 4.5, 3.25, 0.04, 2.25, mat.bathTile, scene, false, true);     // Bath 1
-        addBox(12.0, 0.08, 4.5, 12.5, 0.04, 2.25, mat.porchTile, scene, false, true);   // Rear Open Laundry
-        addBox(6.5, 0.08, 4.5, 21.75, 0.04, 2.25, mat.bathTile, scene, false, true);    // Bath 2
-        addBox(12.5, 0.08, 11.0, 6.25, 0.04, 10.0, walnutFloorMaterial(12.5, 11.0), scene, false, true);  // Bedroom 1
-        addBox(12.5, 0.08, 11.0, 18.75, 0.04, 10.0, walnutFloorMaterial(12.5, 11.0), scene, false, true); // Bedroom 2
-        addBox(16.5, 0.08, 15.0, 8.25, 0.04, 23.0, walnutFloorMaterial(16.5, 15.0), scene, false, true);// TV Lounge
-        addBox(8.5, 0.08, 10.5, 20.75, 0.04, 20.75, walnutFloorMaterial(8.5, 10.5), scene, false, true);// Convertible Kitchen
-        addBox(12.5, 0.08, 12.5, 6.25, 0.04, 36.75, walnutFloorMaterial(12.5, 12.5), scene, false, true);// Drawing Room
+        // ---------------------------------------------------------------------
+        // BATHROOM FINISH — taken from the real shower suite (Models/shower.glb)
+        // The shower's own tile atlas is a warm-grey large-format porcelain laid
+        // on a ~0.9 ft grid with a fine grout joint. Rebuild that module as a
+        // seamless canvas tile so the bathroom walls & floors read as one design.
+        // ---------------------------------------------------------------------
+        const bathTileBase = createTileTexture('#dad8d4', '#b6b3ae', 4, 1, 1);
+        const BATH_TILE_FEET = 0.9;
+        function bathTileMaterial(width, height, roughness = 0.34) {
+            const map = bathTileBase.clone();
+            const span = BATH_TILE_FEET * 4; // the canvas holds a 4 x 4 tile module
+            map.repeat.set(width / span, height / span);
+            map.needsUpdate = true;
+            return new THREE.MeshStandardMaterial({
+                map,
+                metalness: 0.02,
+                roughness,
+                envMapIntensity: 0.55
+            });
+        }
+
+        function addBathTilePanel(cx, cy, cz, w, h, rotY) {
+            const panel = new THREE.Mesh(new THREE.PlaneGeometry(w, h), bathTileMaterial(w, h, 0.32));
+            panel.position.set(cx, cy, cz);
+            panel.rotation.y = rotY;
+            panel.receiveShadow = true;
+            scene.add(panel);
+            return panel;
+        }
+
+        addBox(6.5, 0.08, 4.5, 3.25, 0.04, 2.25, bathTileMaterial(6.5, 4.5, 0.3), scene, false, true);      // Bath 1
+        addBox(12.0, 0.08, 4.5, 12.5, 0.04, 2.25, marbleFloorMaterial(12.0, 4.5), scene, false, true);    // Rear Open Laundry
+        addBox(6.5, 0.08, 4.5, 21.75, 0.04, 2.25, bathTileMaterial(6.5, 4.5, 0.3), scene, false, true);     // Bath 2
+        addBox(12.5, 0.08, 11.0, 6.25, 0.04, 10.0, marbleFloorMaterial(12.5, 11.0), scene, false, true);  // Bedroom 1
+        addBox(12.5, 0.08, 11.0, 18.75, 0.04, 10.0, marbleFloorMaterial(12.5, 11.0), scene, false, true); // Bedroom 2
+        addBox(16.5, 0.08, 15.0, 8.25, 0.04, 23.0, marbleFloorMaterial(16.5, 15.0), scene, false, true);// TV Lounge
+        addBox(8.5, 0.08, 10.5, 20.75, 0.04, 20.75, marbleFloorMaterial(8.5, 10.5), scene, false, true);// Convertible Kitchen
+        addBox(12.5, 0.08, 12.5, 6.25, 0.04, 36.75, marbleFloorMaterial(12.5, 12.5), scene, false, true);// Drawing Room
         addBox(12.5, 0.08, 2.0, 6.25, 0.04, 44.0, mat.grass, scene, false, true);       // Front 2ft Open Green
-        addBox(12.5, 0.08, 19.0, 18.75, 0.04, 35.5, mat.porchTile, scene, false, true); // Car Porch
+        addBox(12.5, 0.08, 19.0, 18.75, 0.04, 35.5, marbleFloorMaterial(12.5, 19.0), scene, false, true); // Car Porch
 
         // Linear Floor Drain at Car Porch Entrance (Z=44.3)
         addBox(12.0, 0.09, 0.4, 18.75, 0.06, 44.3, mat.blackMetal, scene, false, true);
 
         // =========================================================================
-        // 6. WALL BUILDER WITH TRUE OPEN DOORWAYS, WINDOWS & 45° CHAMFER WALL
+        // 6. WALL BUILDER WITH TRUE OPEN DOORWAYS, WINDOWS & 45Â° CHAMFER WALL
         // =========================================================================
         const H = 10;
         const colliders = [];
-        // Openings created by addWallWithDoor() — later filled with the real room_door.glb model
+        // Openings created by addWallWithDoor() â€” later filled with the real room_door.glb model
         const roomDoorOpenings = [];
 
         function addWallSegment(x1, z1, x2, z2, thickness = 0.48, height = H, yBase = 0, material = mat.wall, isCollider = true) {
@@ -484,11 +517,11 @@
         addWallSegment(12.5, 43, 12.5, 45, 0.55, H, 0, mat.wallExt);
 
         // Front Boundary Wall & Driveway Gates (Z=45)
-        // (Front garden boundary wall and its left return removed — the lawn strip now opens straight to the street)
+        // (Front garden boundary wall and its left return removed â€” the lawn strip now opens straight to the street)
         // Gate Pillars (full wall height, centred on the wall lines so the faces stay flush)
         addBox(0.8, H, 0.8, 12.5, H / 2, 45.0, mat.wallExt);
         addBox(0.8, H, 0.8, 25.0, H / 2, 45.0, mat.wallExt);
-        // (Wicket gate and its left pillar removed — the garden front is now fully open)
+        // (Wicket gate and its left pillar removed â€” the garden front is now fully open)
         // Main driveway gate is now the real model: Models/main_door.glb (see loadMainGate)
 
         // --- REAR STRIP PARTITIONS (Z=4.5, X=6.5, X=18.5) ---
@@ -665,8 +698,11 @@
         loadRoad();
         loadWashingMachine();
         loadToilets();
+        loadShowers();
         loadBeds();
         loadDrawingRoomSofas();
+        loadCarpets();
+        loadDrawingRoomTable();
 
         // =========================================================================
         // 10. SCULPTED FURNITURE, PLANTS, LAMPS & INTERIOR DETAILS
@@ -723,18 +759,16 @@
         // Shrubs are real models: Models/green_bush.glb (see loadGardenBushes)
 
         // --- 10B. DRAWING ROOM (X: 0..12.5, Z: 30.5..43.0) ---
-        addBox(7.6, 0.05, 6.8, 6.25, 0.1, 37.4, mat.rugDraw, scene, false, true);
+        // Rug is the real carpet model: Models/Carpet.glb (see loadCarpets)
         // Seating and floor lamp are the real set: Models/sofa_drawing_room.glb (see loadDrawingRoomSofas)
-        // Marble Center Table
-        addBox(4.2, 0.16, 2.6, 6.25, 1.25, 36.3, mat.marbleLight);
-        addBox(3.8, 1.05, 2.2, 6.25, 0.6, 36.3, mat.blackMetal);
+        // Centre table is the real model: Models/table.glb (see loadDrawingRoomTable)
         // Framed Modern Wall Art on Left Wall
         addBox(0.12, 3.0, 4.2, 0.36, 5.5, 36.8, mat.walnut);
         addBox(0.14, 2.6, 3.8, 0.38, 5.5, 36.8, mat.marbleLight);
         addPottedPlant(1.3, 41.6, 0.95);
 
         // --- 10C. T.V. LOUNGE (X: 0..16.5, Z: 15.5..30.5) ---
-        addBox(7.8, 0.05, 7.4, 8.2, 0.1, 23.0, mat.rugLounge, scene, false, true);
+        // Rug is the real carpet model: Models/Carpet.glb (see loadCarpets)
         // Designer Media Wall on Rear-Left Wall (Z=15.9, X: 1.0..7.6)
         addBox(4.8, 8.6, 0.25, 4.3, 4.4, 15.9, mat.marbleLight);
         for (let s = 0; s < 6; s++) {
@@ -773,7 +807,7 @@
         addBox(1.5, 1.2, 0.12, 17.8, 4.2, 17.82, mat.screen);      // Oven glass
 
         // --- 10E. BEDROOM 1 (X: 0..12.5, Z: 4.5..15.5) ---
-        addBox(6.8, 0.05, 5.8, 4.5, 0.1, 10.0, mat.rugLounge, scene, false, true);
+        // Rug is the real carpet model: Models/Carpet.glb (see loadCarpets)
         // Bed is the real model: Models/bed.glb (see loadBeds)
         addBox(1.3, 1.4, 1.3, 1.0, 0.78, 6.2, mat.walnut);
         addBox(1.3, 1.4, 1.3, 1.0, 0.78, 13.8, mat.walnut);
@@ -784,7 +818,7 @@
         addBox(0.1, 6.0, 6.0, 10.82, 5.2, 9.6, mat.glass);
 
         // --- 10F. BEDROOM 2 (X: 12.5..25, Z: 4.5..15.5) ---
-        addBox(6.8, 0.05, 5.8, 20.5, 0.1, 10.0, mat.rugLounge, scene, false, true);
+        // Rug is the real carpet model: Models/Carpet.glb (see loadCarpets)
         // Bed is the real model: Models/bed.glb (see loadBeds)
         addBox(1.3, 1.4, 1.3, 24.0, 0.78, 6.2, mat.walnut);
         addBox(1.3, 1.4, 1.3, 24.0, 0.78, 13.8, mat.walnut);
@@ -795,15 +829,27 @@
         addBox(0.1, 6.0, 6.0, 14.18, 5.2, 9.6, mat.glass);
 
         // --- 10G. ATTACHED BATH 1 (0..6.5) & BATH 2 (18.5..25) ---
-        function buildBath(startX) {
-            addBox(2.2, 1.3, 1.4, startX + 3.2, 2.2, 1.0, mat.oak);        // Vanity
-            addBox(1.5, 0.4, 1.1, startX + 3.2, 3.0, 1.0, mat.marbleLight);// Basin
-            addBox(2.0, 3.2, 0.1, startX + 3.2, 5.3, 0.35, mat.chrome);    // Mirror
+        // The walk-in shower is the real suite model: Models/shower.glb (see loadShowers)
+        // The room finishes (floor + wall tiling) are copied from that same suite.
+        function buildBath(startX, doorStart, doorEnd) {
+            // Vanity + basin + mirror on the rear wall, beside the shower
+            addBox(1.3, 1.3, 1.2, startX + 2.05, 2.2, 0.9, mat.oak);           // Vanity
+            addBox(1.0, 0.3, 0.8, startX + 2.05, 2.98, 0.9, mat.marbleLight);  // Basin
+            addBox(1.2, 3.0, 0.1, startX + 2.05, 5.2, 0.33, mat.mirror);       // Mirror
             // Toilet is the real model: Models/toilet.glb (see loadToilets)
-            addBox(0.08, 7.0, 3.4, startX + 4.7, 3.5, 2.0, mat.glass, scene, false, false); // Shower glass
+
+            // Light-grey porcelain cladding from the shower suite, floor to ceiling
+            const yMid = 5.02, wallH = 9.86;
+            addBathTilePanel(startX + 3.28, yMid, 0.29, 5.99, wallH, 0);            // Rear wall
+            addBathTilePanel(startX + 0.295, yMid, 2.28, 3.98, wallH, Math.PI / 2); // Left wall
+            addBathTilePanel(startX + 6.265, yMid, 2.28, 3.98, wallH, -Math.PI / 2);// Right wall
+            const cl = (doorStart - 0.1) - (startX + 0.295);
+            const cr = (startX + 6.265) - (doorEnd + 0.1);
+            addBathTilePanel(startX + 0.295 + cl / 2, yMid, 4.275, cl, wallH, Math.PI);          // Front wall, door-start side
+            addBathTilePanel(doorEnd + 0.1 + cr / 2, yMid, 4.275, cr, wallH, Math.PI);           // Front wall, door-end side
         }
-        buildBath(0);
-        buildBath(18.5);
+        buildBath(0, 1.0, 3.5);
+        buildBath(18.5, 21.5, 24.0);
 
         // --- 10H. REAR OPEN / SHARED LAUNDRY (X: 6.5..18.5, Z: 0..4.5) ---
         // The washing machine is the real model: Models/washing_machine.glb (see loadWashingMachine)
@@ -829,7 +875,55 @@
         }
 
         // =========================================================================
-        // 12. FLOATING 3D LABELS & DIMENSIONS (25 FT × 45 FT)
+        // 11B. GYPSUM CEILINGS (P_ceiling board from Models/floors_and_ceiling.glb)
+        // =========================================================================
+        // The kit's plasterboard ceiling uses the same light-grey stone sheet as the
+        // new floor finish. Rendered BackSide so the rooms stay open from above
+        // (cutaway view) while reading as a solid ceiling from inside.
+        function ceilingMaterial(width, depth) {
+            const map = marbleDiffuseBase.clone();
+            const nrm = marbleNormalBase.clone();
+            const feetPerTile = 6.56; // one 2 m ceiling panel from the kit
+            map.repeat.set(width / feetPerTile, depth / feetPerTile);
+            nrm.repeat.set(width / feetPerTile, depth / feetPerTile);
+            map.needsUpdate = true;
+            nrm.needsUpdate = true;
+            return new THREE.MeshStandardMaterial({
+                map,
+                normalMap: nrm,
+                normalScale: new THREE.Vector2(0.35, 0.35),
+                metalness: 0,
+                roughness: 0.9,
+                emissive: 0xffffff,
+                emissiveMap: map,
+                emissiveIntensity: 0.62,
+                envMapIntensity: 0.35,
+                side: THREE.BackSide
+            });
+        }
+
+        function addCeiling(x1, z1, x2, z2) {
+            const w = x2 - x1;
+            const d = z2 - z1;
+            const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, d), ceilingMaterial(w, d));
+            plane.rotation.x = -Math.PI / 2;
+            plane.position.set((x1 + x2) / 2, H - 0.02, (z1 + z2) / 2);
+            plane.castShadow = false;
+            plane.receiveShadow = false;
+            scene.add(plane);
+        }
+
+        addCeiling(0, 0, 6.5, 4.5);          // Bath 1
+        addCeiling(18.5, 0, 25, 4.5);        // Bath 2
+        addCeiling(0, 4.5, 12.5, 15.5);      // Bedroom 1
+        addCeiling(12.5, 4.5, 25, 15.5);     // Bedroom 2
+        addCeiling(0, 15.5, 16.5, 30.5);     // T.V. Lounge
+        addCeiling(16.5, 15.5, 25, 26);      // Convertible Kitchen
+        addCeiling(0, 30.5, 12.5, 43);       // Drawing Room
+        // Rear laundry is an open sky court, and the car porch stays open.
+
+        // =========================================================================
+        // 12. FLOATING 3D LABELS & DIMENSIONS (25 FT Ã— 45 FT)
         // =========================================================================
         const dimGroup = new THREE.Group();
         scene.add(dimGroup);
@@ -1077,6 +1171,70 @@
         }
 
         // =========================================================================
+        // 9h. REAL WALK-IN SHOWERS IN BOTH BATHROOMS (Models/shower.glb)
+        // =========================================================================
+        function loadShowers() {
+            gltfLoader.load(
+                './Models/shower.glb',
+                (gltf) => {
+                    const template = gltf.scene;
+                    template.traverse((child) => {
+                        if (!child.isMesh) return;
+                        const mats = Array.isArray(child.material) ? child.material : [child.material];
+                        const isGlass = mats.some((m) => m && /glass/i.test(m.name || ''));
+                        child.castShadow = !isGlass;
+                        child.receiveShadow = true;
+                        mats.forEach((m) => {
+                            if (!m) return;
+                            m.envMapIntensity = 0.78;
+                            if (isGlass) {
+                                m.transparent = true;
+                                m.depthWrite = false;
+                                m.envMapIntensity = 1.1;
+                            }
+                        });
+                    });
+
+                    template.updateMatrixWorld(true);
+                    const box = new THREE.Box3().setFromObject(template);
+                    const size = box.getSize(new THREE.Vector3());
+
+                    // Fit inside the right-hand half of a 6.5 x 4.5 ft bathroom.
+                    // The suite is a wide double walk-in, so it is eased into the
+                    // room's proportions rather than scaled uniformly.
+                    const targetW = 3.45, targetD = 3.0, targetH = 7.4;
+                    const sx = targetW / size.x;
+                    const sy = targetH / size.y;
+                    const sz = targetD / size.z;
+
+                    [0, 18.5].forEach((startX) => {
+                        const shower = template.clone(true);
+                        shower.scale.set(sx, sy, sz);
+                        // right side tucked into the bathroom's right wall, back to
+                        // the rear wall, tray resting on the tiled floor
+                        shower.position.set(
+                            (startX + 6.31) - box.max.x * sx,
+                            0.08 - box.min.y * sy,
+                            0.30 - box.min.z * sz
+                        );
+                        scene.add(shower);
+
+                        colliders.push({
+                            minX: startX + 2.86,
+                            maxX: startX + 6.4,
+                            minZ: 0.25,
+                            maxZ: 3.32
+                        });
+                    });
+                },
+                undefined,
+                (err) => {
+                    console.error('Failed to load ./Models/shower.glb (run via a local HTTP server, not file://):', err);
+                }
+            );
+        }
+
+        // =========================================================================
         // 9g. REAL TOILETS IN BOTH BATHROOMS (Models/toilet.glb)
         // =========================================================================
         function loadToilets() {
@@ -1093,24 +1251,23 @@
                         }
                     });
 
-                    // The model's bowl faces -Z; turn it so it faces into the bathroom (+Z)
-                    template.rotation.y = Math.PI;
+                    // The model's bowl faces -Z; rotate it to sit against the left
+                    // wall of each bathroom, facing into the room (+X).
                     template.updateMatrixWorld(true);
-                    const box = new THREE.Box3().setFromObject(template);
-                    const size = box.getSize(new THREE.Vector3());
-                    const center = box.getCenter(new THREE.Vector3());
+                    const rawBox = new THREE.Box3().setFromObject(template);
+                    const rawSize = rawBox.getSize(new THREE.Vector3());
+                    const s = 2.5 / Math.max(rawSize.y, 0.0001); // ~2.5 ft tall
 
-                    const s = 2.5 / Math.max(size.y, 0.0001); // ~2.5 ft tall
-                    const depth = size.z * s;
-                    const zCenter = 0.275 + depth / 2 + 0.02; // back against the rear wall
-
-                    [1.2, 19.7].forEach((x) => {
+                    [{ x: 1.05, z: 2.55 }, { x: 19.55, z: 2.55 }].forEach((p) => {
                         const toilet = template.clone(true);
+                        toilet.rotation.y = -Math.PI / 2;
                         toilet.scale.setScalar(s);
+                        toilet.updateMatrixWorld(true);
+                        const b = new THREE.Box3().setFromObject(toilet);
                         toilet.position.set(
-                            x - center.x * s,
-                            0.08 - box.min.y * s, // sit on the bath floor
-                            zCenter - center.z * s
+                            p.x - (b.min.x + b.max.x) / 2,
+                            0.08 - b.min.y, // sit on the bath floor
+                            p.z - (b.min.z + b.max.z) / 2
                         );
                         scene.add(toilet);
                     });
@@ -1234,14 +1391,14 @@
                         scene.add(group);
                     };
 
-                    // Big sofa centred on the garden-window wall, facing the room.
+                    // Seating group rotated 90°: big sofa against the left wall,
+                    // one armchair at the window wall and the other at the rear wall.
                     const mainSofa = setup('SM_Koltuk_1_4', 6.9);
-                    place(mainSofa, 6.25, 41.06, Math.PI);
+                    place(mainSofa, 1.93, 36.3, Math.PI / 2);
 
-                    // The set's armchair mirrored into the left and right positions.
                     const chair = setup('SM_Koltuk_2_5', 4.25);
-                    place(chair, 1.85, 36.4, Math.PI / 2);
-                    place(chair ? chair.clone(true) : null, 10.65, 36.4, -Math.PI / 2);
+                    place(chair, 6.0, 32.37, 0);                         // rear wall
+                    place(chair ? chair.clone(true) : null, 6.25, 41.14, Math.PI); // window wall
 
                     // Floor lamp tucked into the rear-left corner.
                     place(setup('Cube544_3', 1.5), 1.05, 31.45, 0);
@@ -1249,6 +1406,137 @@
                 undefined,
                 (err) => {
                     console.error('Failed to load ./Models/sofa_drawing_room.glb (run via a local HTTP server, not file://):', err);
+                }
+            );
+        }
+
+        // =========================================================================
+        // 9j. REAL CARPETS (Models/Carpet.glb — the beige/taupe oval design)
+        // =========================================================================
+        function loadCarpets() {
+            gltfLoader.load(
+                './Models/Carpet.glb',
+                (gltf) => {
+                    const src = gltf.scene;
+                    const keepName = 'Neatral_Rug_010';
+                    // The GLB holds ten rug designs; this is the beige one with the
+                    // brown and grey organic ovals chosen for the house.
+                    const rugRoots = [];
+                    src.traverse((o) => {
+                        if (/^Neatral_Rug_\d+$/.test(o.name)) rugRoots.push(o);
+                    });
+                    if (!rugRoots.some((r) => r.name === keepName)) {
+                        console.error('Carpet.glb: rug design not found');
+                        return;
+                    }
+                    // Remove the other nine designs but keep the full FBX hierarchy
+                    // (axis fix + unit scale) around the chosen rug.
+                    rugRoots.forEach((r) => {
+                        if (r.name !== keepName) r.removeFromParent();
+                    });
+
+                    // The Sketchfab rug is exported unlit; rebuild it as fabric that
+                    // reacts to the house lighting.
+                    src.traverse((child) => {
+                        if (!child.isMesh) return;
+                        child.castShadow = false;
+                        child.receiveShadow = true;
+                        const old = child.material;
+                        const std = new THREE.MeshStandardMaterial({
+                            map: old && old.map ? old.map : null,
+                            color: old && old.color ? old.color.clone() : new THREE.Color(0xffffff),
+                            roughness: 0.96,
+                            metalness: 0,
+                            envMapIntensity: 0.35
+                        });
+                        if (std.map) std.map.colorSpace = THREE.SRGBColorSpace;
+                        child.material = std;
+                    });
+
+                    src.updateMatrixWorld(true);
+                    const b = new THREE.Box3().setFromObject(src);
+                    const size = b.getSize(new THREE.Vector3());
+                    const center = b.getCenter(new THREE.Vector3());
+
+                    // Centre the footprint and drop the pile onto y = 0.
+                    const base = new THREE.Group();
+                    src.position.set(-center.x, -b.min.y, -center.z);
+                    base.add(src);
+
+                    const place = (targetWidth, x, z, yaw) => {
+                        const rug = base.clone(true);
+                        // targetWidth is measured along X after the yaw is applied
+                        const rotated = Math.abs(Math.sin(yaw)) > 0.5;
+                        const s = targetWidth / Math.max(rotated ? size.z : size.x, 0.0001);
+                        rug.scale.setScalar(s);
+                        rug.rotation.y = yaw;
+                        rug.position.set(x, 0.085, z); // just above the finished floor
+                        scene.add(rug);
+                    };
+
+                    // Bedrooms — portrait, tucked under the foot of the bed
+                    place(5.6, 4.5, 10.0, 0);
+                    place(5.6, 20.5, 10.0, 0);
+                    // T.V. lounge — landscape, under the coffee table
+                    place(8.0, 8.2, 23.0, Math.PI / 2);
+                    // Drawing room — landscape, under the centre table
+                    place(8.2, 6.25, 36.3, Math.PI / 2);
+                },
+                undefined,
+                (err) => {
+                    console.error('Failed to load ./Models/Carpet.glb (run via a local HTTP server, not file://):', err);
+                }
+            );
+        }
+
+        // =========================================================================
+        // 9k. REAL DRAWING-ROOM CENTRE TABLE (Models/table.glb)
+        // =========================================================================
+        function loadDrawingRoomTable() {
+            gltfLoader.load(
+                './Models/table.glb',
+                (gltf) => {
+                    const table = gltf.scene;
+
+                    // The source top is a blue-stained ash; swap in the same grain
+                    // retinted to a warm walnut brown.
+                    const brown = new THREE.TextureLoader().load('./Models/table_color/table_top_brown.jpg');
+                    brown.colorSpace = THREE.SRGBColorSpace;
+                    brown.flipY = false; // glTF UV convention
+                    brown.wrapS = brown.wrapT = THREE.RepeatWrapping;
+                    brown.anisotropy = 8;
+
+                    table.traverse((child) => {
+                        if (!child.isMesh) return;
+                        child.castShadow = true;
+                        child.receiveShadow = true;
+                        const mats = Array.isArray(child.material) ? child.material : [child.material];
+                        mats.forEach((m) => {
+                            if (!m) return;
+                            m.map = brown;
+                            m.color = new THREE.Color(0xffffff);
+                            m.envMapIntensity = 0.7;
+                            m.needsUpdate = true;
+                        });
+                    });
+
+                    table.updateMatrixWorld(true);
+                    const b = new THREE.Box3().setFromObject(table);
+                    const size = b.getSize(new THREE.Vector3());
+                    const center = b.getCenter(new THREE.Vector3());
+
+                    table.position.set(-center.x, -b.min.y, -center.z); // centre footprint, base on y = 0
+
+                    const wrapper = new THREE.Group();
+                    wrapper.add(table);
+                    const s = 5.4 / size.x; // 5.4 ft long, the kit table's natural proportion
+                    wrapper.scale.setScalar(s);
+                    wrapper.position.set(6.55, 0.08, 36.3);
+                    scene.add(wrapper);
+                },
+                undefined,
+                (err) => {
+                    console.error('Failed to load ./Models/table.glb (run via a local HTTP server, not file://):', err);
                 }
             );
         }
@@ -1508,7 +1796,6 @@
         });
 
         animate();
-        window.__dbg = { camera, controls, scene, THREE };
     </script>
 </body>
 
